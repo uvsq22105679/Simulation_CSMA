@@ -1,12 +1,12 @@
-from csma import Paquet,Station,main
+from csma import Paquet,Station,simulation
 import matplotlib.pyplot as plt
 import numpy as np
 
 
-liste_n=[1,5,10,15,20,25,30,35,40,45,50]
+liste_n=[i for i in range(5,101,5)]
 dico_d={}
 for n in liste_n:
-    debit,_,_=main(n,10,0.1,5000,1)
+    debit,_,_=simulation(n,10,0.1,100000,1)
     keys = sorted(debit.keys())
     derniers = keys[int(len(keys) * 0.8):]
     val_d = sum(debit[k] for k in derniers) / len(derniers)

@@ -1,8 +1,8 @@
 
-from csma import Paquet,Station,main
+from csma import Paquet,Station,simulation
 import matplotlib.pyplot as plt
 
-_,perdus,_=main(10,10,0.1,5000,1,40)
+_,perdus,_=simulation(10,1,0.5,5000,1,40)
 
 temps = sorted(perdus.keys())
 paquets = [perdus[t] for t in temps]

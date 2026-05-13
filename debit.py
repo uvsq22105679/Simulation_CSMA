@@ -1,7 +1,8 @@
-from csma import Paquet,Station,main
+from csma import Paquet,Station,simulation
 import matplotlib.pyplot as plt
+import numpy as np
 
-debit,_,_=main(10,10,0.5,5000,1,40)
+debit,_,_=simulation(5,10,0.001,5000,1)
 temps = sorted(debit.keys())
 paquets = [debit[t] for t in temps if t > 10]
 temps = [t for t in temps if t > 10]

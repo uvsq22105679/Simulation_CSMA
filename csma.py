@@ -1,6 +1,22 @@
 import random as rd
 import matplotlib.pyplot as plt
 
+'''
+gere les differents évenements, ici on a soit une arrivee d'un nouveau paquet , 
+                                            soit une possibilité d'envoie de paquet.
+'''
+
+class Evenement:
+    def __init__(self,date,type,station):
+        self.date=date
+        self.type=type
+        self.station=station
+
+
+'''
+    class station qui represente une station, avec une file d'attente
+'''
+
 class Station():
     def __init__(self,K,lambdaa,n,to=1):
         self.n=n
@@ -8,47 +24,45 @@ class Station():
         self.lambdaa=lambdaa
         self.buffer=[]
         self.etat=1
-        self.back_off=float('inf')
         self.to=to
-        self.prochain_arrive=rd.expovariate(self.lambdaa)
-
-
-    def set_back_off(self,nv_back_off):
-        self.back_off=nv_back_off
+        
     
     def tentative(self,envoie,t):
+        """la fonction gere la tentative d'envoie si echouer on recalcule le temps de backoff
+    sinon on renitinialise l'etat a 1,ce qui signifie que le paquet a ete envoyer avec succes et on le supprimer de la file
+
+        """
         if envoie==False:
-            self.back_off=t+rd.expovariate(1/((2**self.etat)*self.to))
             self.etat+=1
+            return t+rd.expovariate(1/((2**self.etat)*self.to))
         else:
             self.buffer.pop(0)
             self.etat=1
-            self.back_off=float('inf')
+          
             
-    def ajout_paquet(self,paquet,t):
+    
+            
+    def ajout_paquet(self,paquet):
+        """ajout du nouveau paquet arrive
+    """
         global paquets_perdus
-
         if len(self.buffer)==0:
             self.buffer.append(paquet)
-            self.back_off=t
-            
         elif len(self.buffer)>=self.k:
             paquets_perdus+=1
         else:
             self.buffer.append(paquet)
-            if self.back_off==float('inf'):
-                self.back_off=t
-        self.prochain_arrive=t+rd.expovariate(self.lambdaa)
-        
-    
-      
 
 class Paquet():
     def __init__(self):
        pass
-        
 
-def main(N,K,L,T_max,to=1,seed=None): 
+'''
+Fonctions principale qui gere la simulation
+on parcours l'echeancier
+'''
+
+def simulation(N,K,L,T_max,to=1,seed=None): 
     
     if seed is not None:
         rd.seed(seed)  
@@ -58,89 +72,99 @@ def main(N,K,L,T_max,to=1,seed=None):
     paquets_perdus=0
     paquet_total=0
 
-
-
     dico_debit={}
     dico_perte={}
     dico_buffer={}
     
     canal_libre=float('-inf')
+    # creation des stations
     stations=[Station(K,L,i,to) for i in range(N)]
+    # creation de l'echeancier
+    echeancier=[]
+    
+    # ajout du premier paquet pour chaque station
+    for stat in stations:
+        t_arrivee = rd.expovariate(stat.lambdaa)
+        echeancier.append(Evenement(t_arrivee, "arrivee", stat))
+    # trie en fonction du temps car il se peut que l'attribution etait pas dans l'ordre car fonction expo
+    echeancier.sort(key=lambda e: e.date)  
 
-    T=0
-    while T<=T_max:
-        # ancien_t=T
-        paquets_transmis=0
+
+    while echeancier:
+        evt=echeancier.pop(0)
         
-        # gestion des nouveaux paquets à ajouter
-        for stat in stations:
-            while stat.prochain_arrive<=T:
+        # mise a jour du temps
+        T=evt.date
+        if T>T_max:
+            break
+        
+        match evt.type:
+
+            # arrivée de nouveau paquets
+            case "arrivee":
+                stat=evt.station
                 paquet_total+=1
-                stat.ajout_paquet(Paquet(),T)
-                
-                
-        # gestion des envoies
-        temp=[]
-        for stat in stations:
-            # station pour lesquels le back off leur permet d'envoyer
-            if stat.back_off<=T and len(stat.buffer)>0:
-                temp.append(stat)
-                
-        # cas ou le canal est libre (aucun station n'est entrain d'envoyer)
-        if len(temp)>=1 and canal_libre<=T:
-            # cas ou il y a une seule station qui veut envoyer et le canal est libre
-            if len(temp)==1:
-                temp[0].tentative(True,T)
-                paquets_transmis += 1
-                canal_libre=T+1
-            else:
-                # le canal est libre mais plus d'une station veut envoyer -> collision
-                for stat in temp:
-                    stat.tentative(False,T)
-        # cas ou il y a des stations sui veulent envoyer mais le canal n'est pas libre
-        elif len(temp)>=1 and canal_libre>T:
-            for stat in temp:
-                stat.set_back_off(canal_libre)
-                
-            
+                stat.ajout_paquet(Paquet())
 
-        paquets_transmis_total+=paquets_transmis
-        
-        # Mise ajout du temps
-        temps_arrivees_paquets=[stat.prochain_arrive for stat in stations]
-        prochaine_arrive=min(temps_arrivees_paquets)
-        stations_actives=[stat for stat in stations if len(stat.buffer)>0]
-        prochain_back_off=min([stat.back_off for stat in stations_actives],default=float('inf'))
-        
-        if canal_libre > T:
-            tps_canal_libre =canal_libre
-        else :
-            tps_canal_libre=float('inf')
-            
-        prochain_t = min(prochaine_arrive, prochain_back_off, tps_canal_libre)
+                #  créer événement "pret" si c'est le 1er paquet
+                if len(stat.buffer)==1:
+                    echeancier.append(Evenement(T,"pret",stat))
 
-        if prochain_t <= T-1e-9:
-            raise Exception(f"Erreur :  prochain_t={prochain_t} <= T={T}, boucle infinie détectée")
+                # definit temps auquel le prochain paquet va arrive
+                t_suiv = T + rd.expovariate(stat.lambdaa)
+                echeancier.append(Evenement(t_suiv,"arrivee",stat))
 
-        
-        dico_debit[T]=paquets_transmis_total/T if T>0 else 0
-        dico_perte[T]=paquets_perdus/paquet_total  if paquet_total>0 else 0
-        paquets_buffer=0
-        for stat in stations:
-            paquets_buffer+=len(stat.buffer)
-        dico_buffer[T]=paquets_buffer/ N
-        T=prochain_t
+            # station prete a emmetre: son backoff est dans la fenetre de temps actuel
+            case "pret":
+                stat=evt.station  
+                # si il ne lui reste en realite plus rien a envoyer
+                if len(stat.buffer)==0:
+                    pass  
+                
+                # si le canal n'est pas encore libre
+                elif canal_libre>T:
+                    # Envoie reporter
+                    echeancier.append(Evenement(canal_libre,"pret",stat))
+
+                else:
+                    # si canal libre on cherche si il y a des collisions dans la fenêtre [T, T+1]
+                    # liste des stations qui peuvent envoyer dans cette intervalle de temps
+                    temp=[stat]
+                    for ev in echeancier:
+                        if ev.type=="pret" and ev.date < T+1 and ev.station is not stat and len(ev.station.buffer)>0:
+                            temp.append(ev.station)  
+                    # le canal avance par une unite de temps donc le met a jour avec T+1
+                    canal_libre=T+1
+                    
+                    # s'il y a une seule station elle peut envoyer avec succes
+                    if len(temp)==1:
+                        stat.tentative(True,T)
+                        paquets_transmis_total+=1
+                        if stat.buffer:
+                            # s'il reste encore des paquets a envoyer pour cette station elle peut envoyer direct apres
+                            echeancier.append(Evenement(T+1,"pret",stat))
+                    else:
+                        # print(f"Collision à T={T}, {len(temp)} stations")
+                        # si il y a collision on retire les événements "pret" en collision de l'échéancier et on leur attribue un nouveau backoff
+                        echeancier=[e for e in echeancier
+                                    if not (e.type=="pret" and e.date < T+1)]
+                        for st in temp:
+                            t_bo=st.tentative(False,T+1)
+                            echeancier.append(Evenement(t_bo,"pret",st))
+
+        # trier après chaque modification
+        echeancier.sort(key=lambda e: e.date)
+
+        if T>0:
+            dico_debit[T]=paquets_transmis_total/T
+            dico_perte[T]=paquets_perdus/paquet_total if paquet_total>0 else 0
+            dico_buffer[T]=sum(len(s.buffer) for s in stations)/N
+
     return dico_debit,dico_perte,dico_buffer
 
-        
-        
-    
-    # print("debogage",paquets_transmis_total,paquets_perdus,paquet_total)
-    # print(paquets_transmis_total + paquets_perdus +paquets_buffer == paquet_total)
-    
-    # print(paquets_buffer)
-    # print(paquet_total -paquets_transmis_total- paquets_perdus)
-        
-
-
-
+if __name__ == "__main__":
+    d,p,b = simulation(N=5,K=10,L=0.1,T_max=2000,seed=42)
+    temps=sorted(d.keys())
+    print(f"Débit final : {d[temps[-1]]:.4f}")
+    print(f"Taux de perte final : {p[temps[-1]]:.4f}")
+    print(f"Buffer moyen final : {b[temps[-1]]:.4f}")

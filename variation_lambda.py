@@ -1,14 +1,13 @@
-from csma import Paquet,Station,main
+from csma import Paquet,Station,simulation
 import matplotlib.pyplot as plt
 import numpy as np
 
-# debit,_,_=main(10,10,0.5,5000,1,40)
 
 lambdas=[0.05,0.1,0.15,0.2,0.25,0.3,0.35,0.4,0.45,0.50,0.55,
          0.6,0.65,0.7,0.75,0.8,0.85,0.9,0.95,1]
 dico_d={}
 for l in lambdas:
-    debit,_,_=main(10,10,l,5000,1)
+    debit,_,_=simulation(5,10,l,100000,1)
     keys = sorted(debit.keys())
     derniers = keys[int(len(keys) * 0.8):]
     val_d = sum(debit[k] for k in derniers) / len(derniers)
